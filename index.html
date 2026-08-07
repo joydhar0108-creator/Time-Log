@@ -169,10 +169,10 @@ function totalsRowsHtml(totals, logged) {
     return '<div class="totals-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + c.label + '</span><span class="val mono">' + fmtHM(mins) + (mins > 0 ? " · " + pct + "%" : "") + "</span></div>";
   }).join("");
 }
-function compareRowsHtml(cur, prev) {
+function compareRowsHtml(curTotals, curLogged, prevTotals, prevLogged) {
   return CATS.map(function (c) {
-    var curPct = cur.logged ? Math.round(cur.totals[c.id] / cur.logged * 100) : 0;
-    var prevPct = Math.round(prev.totals[c.id] / prev.logged * 100);
+    var curPct = curLogged ? Math.round(curTotals[c.id] / curLogged * 100) : 0;
+    var prevPct = prevLogged ? Math.round(prevTotals[c.id] / prevLogged * 100) : 0;
     var delta = curPct - prevPct;
     var sign = delta > 0 ? "+" : "";
     return '<div class="compare-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + c.label + '</span><span class="val mono">' + curPct + "% (" + sign + delta + "pt)</span></div>";
@@ -242,7 +242,7 @@ function renderDay() {
   var yestEntries = loadEntries(addDays(state.selectedDate, -1));
   var yestTotals = totalsForEntries(yestEntries);
   if (yestTotals.logged > 0) {
-    html += '<div class="compare"><p class="compare-title">vs yesterday</p>' + compareRowsHtml(totals, yestTotals) + "</div>";
+    html += '<div class="compare"><p class="compare-title">vs yesterday</p>' + compareRowsHtml(totals.t, totals.logged, yestTotals.t, yestTotals.logged) + "</div>";
   }
 
   return html;
@@ -285,7 +285,7 @@ function renderWeek() {
   html += '<div class="totals">' + totalsRowsHtml(cur.totals, cur.logged) + "</div>";
 
   if (prev.logged > 0) {
-    html += '<div class="compare"><p class="compare-title">vs previous week</p>' + compareRowsHtml(cur, prev) + "</div>";
+    html += '<div class="compare"><p class="compare-title">vs previous week</p>' + compareRowsHtml(cur.totals, cur.logged, prev.totals, prev.logged) + "</div>";
   } else {
     html += '<p class="hint" style="margin-top:16px;">Log last week too and this will show week-over-week change.</p>';
   }
