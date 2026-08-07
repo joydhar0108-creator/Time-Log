@@ -1,4 +1,4 @@
-var CACHE = "hour-ledger-v1";
+var CACHE = "hour-ledger-v2";
 var ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -15,11 +15,20 @@ self.addEventListener("activate", function (e) {
   self.clients.claim();
 });
 
+// Network-first: always try to get the latest app when online, only fall
+// back to the cached copy when there's no connection. (A pure cache-first
+// strategy — what v1 used — meant the app could never see its own updates.)
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    caches.match(e.request).then(function (cached) {
-      return cached || fetch(e.request);
-    })
+    fetch(e.request)
+      .then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (cache) { cache.put(e.request, copy); });
+        return res;
+      })
+      .catch(function () {
+        return caches.match(e.request);
+      })
   );
 });

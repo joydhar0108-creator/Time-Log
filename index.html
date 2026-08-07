@@ -124,8 +124,15 @@ function fmtHM(mins) {
 }
 
 // ---------- storage (browser localStorage — no Claude plan needed) ----------
+function isValidEntry(e) {
+  return !!e && typeof e.start === "string" && typeof e.end === "string" &&
+    /^\d{1,2}:\d{2}$/.test(e.start) && /^\d{1,2}:\d{2}$/.test(e.end) && !!catById(e.cat);
+}
 function loadEntries(key) {
-  try { var raw = localStorage.getItem("entries_" + key); if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) return p; } } catch (e) {}
+  try {
+    var raw = localStorage.getItem("entries_" + key);
+    if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) return p.filter(isValidEntry); }
+  } catch (e) {}
   return [];
 }
 function saveEntries(key, arr) { try { localStorage.setItem("entries_" + key, JSON.stringify(arr)); } catch (e) {} }
@@ -322,7 +329,7 @@ function importDataFile(file) {
 }
 
 // ---------- root render ----------
-function render() {
+function renderUnsafe() {
   var html = "";
   html += '<h1 class="serif">Hour Ledger</h1>';
   html += '<p class="tagline">Where the day actually went.</p>';
@@ -339,6 +346,26 @@ function render() {
   html += '<input type="file" id="import-file" accept="application/json" style="display:none" />';
   html += '<p class="storage-note">Saved on this device, in this browser. Export a backup now and then so a browser hiccup can\u2019t wipe your log.</p>';
   document.getElementById("app").innerHTML = html;
+}
+
+// Never let one bad saved entry (or any other bug) leave the screen blank —
+// fall back to a recovery screen with a way to clear just the broken day.
+function render() {
+  try {
+    renderUnsafe();
+  } catch (err) {
+    console.error(err);
+    document.getElementById("app").innerHTML =
+      '<div style="padding-top:40px;">' +
+      '<h1 class="serif">Hour Ledger</h1>' +
+      '<p class="tagline" style="margin-top:10px;">Something went wrong showing ' + escapeHtml(state.selectedDate) + ".</p>" +
+      '<p class="hint" style="margin-top:14px;">One saved entry on this day may be corrupted. You can clear just this day (your other days are untouched), or export a backup first.</p>' +
+      '<div class="backup-row" style="margin-top:16px;">' +
+      '<button type="button" class="backup-btn" data-action="export-data">\u2b07 Export backup</button>' +
+      '<button type="button" class="backup-btn" data-action="clear-day">\u21ba Clear this day</button>' +
+      "</div>" +
+      "</div>";
+  }
 }
 
 // ---------- events ----------
