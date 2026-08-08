@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>Hour Ledger</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="favicon.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="theme-color" content="#120C24" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Hour Ledger" />
+<style>
+  :root {
+    --paper: #EDEFE2;
+    --paper-deep: #E3E6D4;
+    --rule: #C7CBB4;
+    --ink: #1F2A1E;
+    --ink-soft: #5C6455;
+    --empty-fill: #DEE1D0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+  .mono { font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+  .tagline { margin: 2px 0 0; font-size: 14px; color: var(--ink-soft); }
+  .tabs { display: flex; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin: 20px 0 16px; }
+  .tab-btn { flex: 1; border: none; background: transparent; padding: 9px 0; font-size: 13px; font-weight: 500; color: var(--ink-soft); text-transform: capitalize; }
+  .tab-btn.active { background: var(--ink); color: var(--paper); }
+  .nav-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 16px; }
+  .date-label { font-size: 18px; text-align: center; line-height: 1.2; }
+  .util-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 6px 0 18px; font-size: 12px; }
+  .link-btn { border: none; background: none; color: var(--ink-soft); text-decoration: underline; font-size: 12px; padding: 0; }
+  .clear-btn { border: none; background: none; color: var(--ink-soft); font-size: 12px; padding: 0; display: flex; align-items: center; gap: 4px; }
+
+  .card { border: 1px solid var(--rule); border-radius: 12px; padding: 12px; background: var(--paper-deep); margin-bottom: 18px; }
+  .card-title { font-size: 12px; color: var(--ink-soft); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .add-row { display: flex; gap: 10px; margin-bottom: 10px; }
+  .add-field { flex: 1; }
+  .add-field .lbl { font-size: 11px; color: var(--ink-soft); margin-bottom: 3px; }
+  .add-field input[type="time"], input[type="text"].label-input { width: 100%; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); padding: 7px 8px; font-size: 14px; font-family: inherit; }
+  .cat-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .cat-mini-btn { display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); padding: 7px 8px; font-size: 13px; text-align: left; }
+  input[type="text"].label-input { margin-bottom: 10px; }
+  .add-btn { width: 100%; border: none; border-radius: 8px; background: var(--ink); color: var(--paper); padding: 10px; font-size: 14px; font-weight: 500; }
+
+  .entry-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 20px; }
+  .entry-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .entry-row:last-child { border-bottom: none; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; margin-top: 5px; }
+  .entry-main { flex: 1; min-width: 0; }
+  .entry-time { font-size: 13px; }
+  .entry-dur { color: var(--ink-soft); }
+  .entry-label { font-size: 13px; color: var(--ink-soft); margin-top: 1px; word-break: break-word; }
+  .del-btn { border: none; background: none; color: var(--ink-soft); font-size: 16px; line-height: 1; padding: 2px 4px; flex: 0 0 auto; }
+  .hint { font-size: 12px; color: var(--ink-soft); margin: 0 0 14px; }
+
+  .summary-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+  .summary-head .label { font-size: 14px; font-weight: 500; }
+  .summary-head .val { font-size: 12px; color: var(--ink-soft); }
+  .bar { display: flex; width: 100%; height: 12px; border-radius: 999px; overflow: hidden; border: 1px solid var(--rule); }
+  .bar.sm { height: 8px; }
+  .bar > div { height: 100%; }
+  .totals { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .totals-row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+  .totals-row .name { display: flex; align-items: center; gap: 6px; }
+  .totals-row .val { color: var(--ink-soft); }
+
+  .compare { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .compare-title { font-size: 12px; color: var(--ink-soft); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .compare-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .compare-row .name { display: flex; align-items: center; gap: 6px; }
+  .compare-row .val { color: var(--ink-soft); }
+
+  .week-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .week-nav .lbl { font-size: 14px; font-weight: 500; }
+  .week-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px; }
+  .week-row { display: flex; align-items: center; gap: 8px; }
+  .week-row .wd { font-size: 12px; color: var(--ink-soft); width: 34px; flex: 0 0 auto; }
+  .week-row .barwrap { flex: 1; min-width: 0; }
+  .week-row .hrs { font-size: 12px; color: var(--ink-soft); width: 40px; text-align: right; flex: 0 0 auto; }
+
+  .storage-note { font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 28px; }
+  .backup-row { display: flex; gap: 10px; margin-top: 20px; }
+  .backup-btn { flex: 1; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-deep); color: var(--ink); padding: 9px 0; font-size: 13px; font-family: inherit; text-align: center; }
+
+  .cat-manage-list { display: flex; flex-direction: column; gap: 8px; }
+  .cat-manage-row { display: flex; align-items: center; gap: 10px; }
+  .dot-btn { width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--rule); flex: 0 0 auto; padding: 0; }
+  .cat-name-input { flex: 1; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 7px 8px; font-size: 14px; font-family: inherit; min-width: 0; }
+  .cat-manage-label { flex: 1; font-size: 14px; }
+  .mini-link { border: none; background: none; color: var(--ink-soft); font-size: 12px; text-decoration: underline; padding: 4px; flex: 0 0 auto; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch { width: 26px; height: 26px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
+  .swatch.selected { border-color: var(--ink); }
+
+  #introOverlay {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #120C24, #2E1B52);
+    transition: opacity 0.5s ease-in;
+  }
+  #introOverlay.quick { transition: opacity 0.3s ease-in; }
+  #introOverlay.leaving { opacity: 0; pointer-events: none; }
+  #introOverlay svg { width: 120px; height: 120px; overflow: visible; }
+  #introOverlay .i-ring { fill: none; stroke: #C9A25A; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 440; stroke-dashoffset: 440; }
+  #introOverlay .i-tick { stroke: #C9A25A; stroke-width: 3; opacity: 0; }
+  #introOverlay .i-tick.major { stroke-width: 5; }
+  #introOverlay .i-hand { stroke: #E7C98A; stroke-linecap: round; transform-origin: 100px 100px; opacity: 0; }
+  #introOverlay .i-pivot { fill: #E7C98A; opacity: 0; }
+  #introOverlay.full .i-ring { animation: iDrawRing 0.9s ease-out 0.1s forwards; }
+  @keyframes iDrawRing { to { stroke-dashoffset: 0; } }
+  #introOverlay.full .i-tick { animation: iFadeIn 0.4s ease-out forwards; animation-delay: calc(var(--i) * 0.02s + 0.7s); }
+  #introOverlay.full .i-hour { animation: iFadeIn 0.3s ease-out 1.0s forwards, iSweepHour 0.7s cubic-bezier(.2,.9,.3,1) 1.0s forwards; }
+  #introOverlay.full .i-min { animation: iFadeIn 0.3s ease-out 1.05s forwards, iSweepMin 0.7s cubic-bezier(.2,.9,.3,1) 1.05s forwards; }
+  @keyframes iSweepHour { from { transform: rotate(0deg); } to { transform: rotate(300deg); } }
+  @keyframes iSweepMin { from { transform: rotate(0deg); } to { transform: rotate(60deg); } }
+  @keyframes iFadeIn { to { opacity: 1; } }
+  #introOverlay.full .i-pivot { animation: iPopIn 0.3s ease-out 1.6s forwards; }
+  @keyframes iPopIn { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+  #introOverlay.quick .i-ring { stroke-dashoffset: 0; animation: iFadeIn 0.25s ease-out forwards; }
+  #introOverlay.quick .i-tick { animation: iFadeIn 0.2s ease-out 0.05s forwards; }
+  #introOverlay.quick .i-hour { opacity: 1; transform: rotate(300deg); animation: iFadeIn 0.2s ease-out forwards; }
+  #introOverlay.quick .i-min { opacity: 1; transform: rotate(60deg); animation: iFadeIn 0.2s ease-out forwards; }
+  #introOverlay.quick .i-pivot { animation: iFadeIn 0.2s ease-out forwards; }
+  .intro-tagline { margin-top: 22px; font-family: Georgia, "Times New Roman", serif; font-size: 19px; letter-spacing: 0.02em; color: #E7C98A; display: flex; }
+  .intro-tagline span { opacity: 0; display: inline-block; animation: iLetterIn 0.5s ease-out forwards; animation-delay: calc(var(--i) * 0.045s + 2.0s); }
+  @keyframes iLetterIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  #introOverlay.quick .intro-tagline { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="introOverlay" class="intro-overlay">
+  <svg viewBox="0 0 200 200">
+    <circle class="i-ring" cx="100" cy="100" r="70" />
+    <g id="iTicks"></g>
+    <line class="i-hand i-hour" x1="100" y1="100" x2="100" y2="62" stroke-width="5" />
+    <line class="i-hand i-min" x1="100" y1="100" x2="100" y2="48" stroke-width="3.5" />
+    <circle class="i-pivot" cx="100" cy="100" r="4" />
+  </svg>
+  <div class="intro-tagline" id="introTagline"></div>
+</div>
+<script>
+// ---------- categories ----------
+var DEFAULT_CATS = [
+  { id: "essential", label: "Essential", color: "#3F6B4A" },
+  { id: "invest", label: "Self-Investment", color: "#2C5F8A" },
+  { id: "distraction", label: "Distraction", color: "#B23B2E" },
+  { id: "work", label: "Work", color: "#2F2A3E" }
+];
+var PALETTE = ["#3F6B4A", "#2C5F8A", "#B23B2E", "#2F2A3E", "#8A6D2C", "#3F6B7A", "#7A3F6B", "#5C6455", "#A0522D", "#3B5C8C"];
+var MAX_ACTIVE_CATS = 8;
+var EMPTY_FILL = "#DEE1D0", INK_SOFT = "#5C6455";
+
+function loadCategories() {
+  try {
+    var raw = localStorage.getItem("categories");
+    if (raw) { var p = JSON.parse(raw); if (Array.isArray(p) && p.length) return p; }
+  } catch (e) {}
+  var seeded = DEFAULT_CATS.map(function (c) { return { id: c.id, label: c.label, color: c.color, archived: false }; });
+  saveCategories(seeded);
+  return seeded;
+}
+function saveCategories(list) { try { localStorage.setItem("categories", JSON.stringify(list)); } catch (e) {} }
+function activeCategories() { return loadCategories().filter(function (c) { return !c.archived; }); }
+function catById(id) {
+  var list = loadCategories();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+function relevantCategories(totalsMap) {
+  var list = loadCategories();
+  var result = list.filter(function (c) { return !c.archived; });
+  list.forEach(function (c) { if (c.archived && totalsMap[c.id] > 0) result.push(c); });
+  return result;
+}
+function relevantCategoriesForCompare(curMap, prevMap) {
+  var list = loadCategories();
+  var result = list.filter(function (c) { return !c.archived; });
+  list.forEach(function (c) { if (c.archived && ((curMap[c.id] || 0) > 0 || (prevMap[c.id] || 0) > 0)) result.push(c); });
+  return result;
+}
+function escapeHtml(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+// ---------- date helpers ----------
+function fmtKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function parseKey(s) { var p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function addDays(key, n) { var d = parseKey(key); d.setDate(d.getDate() + n); return fmtKey(d); }
+function startOfWeek(key) { var d = parseKey(key); var day = d.getDay(); d.setDate(d.getDate() + (day === 0 ? -6 : 1) - day); return fmtKey(d); }
+function niceLabel(key) { return parseKey(key).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); }
+function shortWeekday(key) { return parseKey(key).toLocaleDateString(undefined, { weekday: "short" }); }
+var TODAY_KEY = fmtKey(new Date());
+
+// ---------- month helpers ----------
+function daysInMonth(year, monthIdx) { return new Date(year, monthIdx + 1, 0).getDate(); }
+function parseMonthKey(mk) { var p = mk.split("-").map(Number); return { year: p[0], month: p[1] - 1 }; }
+function addMonths(mk, n) { var p = parseMonthKey(mk); var d = new Date(p.year, p.month + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+function monthLabel(mk) { var p = parseMonthKey(mk); return new Date(p.year, p.month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }); }
+function dayKeysOfMonth(mk, startDay, endDay) {
+  var p = parseMonthKey(mk);
+  var keys = [];
+  for (var d = startDay; d <= endDay; d++) keys.push(fmtKey(new Date(p.year, p.month, d)));
+  return keys;
+}
+
+// ---------- time / duration helpers ----------
+function minutesOf(t) { var p = t.split(":").map(Number); return p[0] * 60 + (p[1] || 0); }
+function entryDuration(e) { var s = minutesOf(e.start), en = minutesOf(e.end); return en > s ? en - s : (1440 - s + en); }
+function fmtHM(mins) {
+  mins = Math.max(0, Math.round(mins));
+  var h = Math.floor(mins / 60), m = mins % 60;
+  if (h && m) return h + "h " + m + "m";
+  if (h) return h + "h";
+  return m + "m";
+}
+
+// ---------- storage (browser localStorage — no Claude plan needed) ----------
+function isValidEntry(e) {
+  return !!e && typeof e.start === "string" && typeof e.end === "string" &&
+    /^\d{1,2}:\d{2}$/.test(e.start) && /^\d{1,2}:\d{2}$/.test(e.end) && !!catById(e.cat);
+}
+function loadEntries(key) {
+  try {
+    var raw = localStorage.getItem("entries_" + key);
+    if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) return p.filter(isValidEntry); }
+  } catch (e) {}
+  return [];
+}
+function saveEntries(key, arr) { try { localStorage.setItem("entries_" + key, JSON.stringify(arr)); } catch (e) {} }
+
+function totalsForEntries(entries) {
+  var t = {};
+  var logged = 0;
+  (entries || []).forEach(function (e) {
+    var dur = entryDuration(e);
+    t[e.cat] = (t[e.cat] || 0) + dur;
+    logged += dur;
+  });
+  return { t: t, logged: logged };
+}
+function aggregateDays(keys) {
+  var totals = {};
+  var logged = 0;
+  keys.forEach(function (k) {
+    var t = totalsForEntries(loadEntries(k));
+    Object.keys(t.t).forEach(function (id) { totals[id] = (totals[id] || 0) + t.t[id]; });
+    logged += t.logged;
+  });
+  return { totals: totals, logged: logged, denom: keys.length * 1440 };
+}
+
+// ---------- state ----------
+var state = {
+  selectedDate: TODAY_KEY,
+  selectedMonth: TODAY_KEY.slice(0, 7),
+  view: "day",
+  draft: { start: "", end: "", cat: (activeCategories()[0] || {}).id || "", label: "" },
+  newCat: { label: "", color: PALETTE[0] }
+};
+
+function resetDraftForDate(key) {
+  var entries = loadEntries(key).slice().sort(function (a, b) { return minutesOf(a.start) - minutesOf(b.start); });
+  var suggestedStart = entries.length ? entries[entries.length - 1].end : "";
+  var cats = activeCategories();
+  var keepCat = cats.some(function (c) { return c.id === state.draft.cat; }) ? state.draft.cat : (cats[0] ? cats[0].id : "");
+  state.draft = { start: suggestedStart, end: "", cat: keepCat, label: "" };
+}
+
+// ---------- render helpers ----------
+function composeBarHtml(totalsMap, logged, denom, sizeClass) {
+  var d = Math.max(denom, logged, 1);
+  var segs = "";
+  relevantCategories(totalsMap).forEach(function (c) {
+    if (totalsMap[c.id] > 0) segs += '<div style="background:' + c.color + ";width:" + (totalsMap[c.id] / d * 100) + '%"></div>';
+  });
+  var unlogged = Math.max(d - logged, 0);
+  if (unlogged > 0) segs += '<div style="background:' + EMPTY_FILL + ";width:" + (unlogged / d * 100) + '%"></div>';
+  return '<div class="bar' + (sizeClass ? " " + sizeClass : "") + '">' + segs + "</div>";
+}
+function totalsRowsHtml(totalsMap, logged) {
+  var cats = relevantCategories(totalsMap);
+  if (!cats.length) return '<p class="hint">No categories yet — add one in Manage.</p>';
+  return cats.map(function (c) {
+    var mins = totalsMap[c.id] || 0;
+    var pct = logged ? Math.round(mins / logged * 100) : 0;
+    return '<div class="totals-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + escapeHtml(c.label) + '</span><span class="val mono">' + fmtHM(mins) + (mins > 0 ? " · " + pct + "%" : "") + "</span></div>";
+  }).join("");
+}
+function compareRowsHtml(curTotals, curLogged, prevTotals, prevLogged) {
+  var cats = relevantCategoriesForCompare(curTotals, prevTotals);
+  return cats.map(function (c) {
+    var curPct = curLogged ? Math.round((curTotals[c.id] || 0) / curLogged * 100) : 0;
+    var prevPct = prevLogged ? Math.round((prevTotals[c.id] || 0) / prevLogged * 100) : 0;
+    var delta = curPct - prevPct;
+    var sign = delta > 0 ? "+" : "";
+    return '<div class="compare-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + escapeHtml(c.label) + '</span><span class="val mono">' + curPct + "% (" + sign + delta + "pt)</span></div>";
+  }).join("");
+}
+function entriesListHtml(entries) {
+  if (!entries.length) return '<p class="hint">No blocks logged yet today — add your first one above.</p>';
+  var sorted = entries.slice().sort(function (a, b) { return minutesOf(a.start) - minutesOf(b.start); });
+  return '<div class="entry-list">' + sorted.map(function (e) {
+    var cat = catById(e.cat) || { color: EMPTY_FILL, label: "Unknown" };
+    return '<div class="entry-row">' +
+      '<span class="dot" style="background:' + cat.color + '"></span>' +
+      '<div class="entry-main"><div class="entry-time mono">' + e.start + '\u2013' + e.end + ' <span class="entry-dur">(' + fmtHM(entryDuration(e)) + ')</span></div>' +
+      (e.label ? '<div class="entry-label">' + escapeHtml(e.label) + "</div>" : "") +
+      "</div>" +
+      '<button class="del-btn" data-action="delete-entry" data-id="' + e.id + '">\u00d7</button>' +
+      "</div>";
+  }).join("") + "</div>";
+}
+
+// ---------- day view ----------
+function renderDay() {
+  var entries = loadEntries(state.selectedDate);
+  var totals = totalsForEntries(entries);
+  var denom = 1440;
+  var d = state.draft;
+  var cats = activeCategories();
+
+  var html = "";
+  html += '<div class="nav-row">';
+  html += '<button class="icon-btn" data-action="nav-day" data-delta="-1">\u2039</button>';
+  html += '<div class="date-label serif">' + niceLabel(state.selectedDate) + "</div>";
+  html += '<button class="icon-btn" data-action="nav-day" data-delta="1">\u203a</button>';
+  html += "</div>";
+
+  html += '<div class="util-row">';
+  if (state.selectedDate !== TODAY_KEY) html += '<button class="link-btn" data-action="today">Jump to today</button>';
+  html += '<button class="clear-btn" data-action="clear-day">\u21ba Clear day</button>';
+  html += "</div>";
+
+  html += '<div class="card">';
+  html += '<p class="card-title">Log a block</p>';
+  html += '<div class="add-row">';
+  html += '<div class="add-field"><div class="lbl">Start</div><input type="time" id="entry-start" value="' + d.start + '" /></div>';
+  html += '<div class="add-field"><div class="lbl">End</div><input type="time" id="entry-end" value="' + d.end + '" /></div>';
+  html += "</div>";
+  html += '<div class="cat-mini-grid">';
+  if (!cats.length) {
+    html += '<p class="hint" style="margin:0;">No categories yet — add one in Manage.</p>';
+  } else {
+    cats.forEach(function (c) {
+      var active = d.cat === c.id;
+      html += '<button type="button" class="cat-mini-btn" data-action="set-draft-cat" data-cat="' + c.id + '" style="' + (active ? "border-color:" + c.color + ";background:" + c.color + "22" : "") + '">';
+      html += '<span class="dot" style="background:' + c.color + ';margin-top:0"></span>' + escapeHtml(c.label);
+      html += "</button>";
+    });
+  }
+  html += "</div>";
+  html += '<button type="button" class="link-btn" data-action="set-view" data-view="manage" style="margin-bottom:10px;">Manage categories</button><br/>';
+  html += '<input type="text" id="entry-label" class="label-input" placeholder="what were you doing? (optional)" value="' + escapeHtml(d.label) + '" />';
+  html += '<button type="button" class="add-btn" data-action="add-entry">+ Add block</button>';
+  html += "</div>";
+
+  html += entriesListHtml(entries);
+
+  html += '<div class="summary-head"><span class="label">Today</span><span class="val mono">' + fmtHM(totals.logged) + " / 24h logged</span></div>";
+  html += composeBarHtml(totals.t, totals.logged, denom);
+  html += '<div class="totals">' + totalsRowsHtml(totals.t, totals.logged);
+  var unaccounted = Math.max(denom - totals.logged, 0);
+  if (unaccounted > 0) html += '<div class="totals-row"><span class="name"><span class="dot" style="background:' + EMPTY_FILL + '"></span>Unaccounted</span><span class="val mono">' + fmtHM(unaccounted) + "</span></div>";
+  html += "</div>";
+
+  var yestEntries = loadEntries(addDays(state.selectedDate, -1));
+  var yestTotals = totalsForEntries(yestEntries);
+  if (yestTotals.logged > 0) {
+    html += '<div class="compare"><p class="compare-title">vs yesterday</p>' + compareRowsHtml(totals.t, totals.logged, yestTotals.t, yestTotals.logged) + "</div>";
+  }
+
+  return html;
+}
+
+// ---------- week view ----------
+function renderWeek() {
+  var start = startOfWeek(state.selectedDate);
+  var keys = []; for (var i = 0; i < 7; i++) keys.push(addDays(start, i));
+  var cur = aggregateDays(keys);
+  var prevKeys = []; for (var j = 0; j < 7; j++) prevKeys.push(addDays(start, -7 + j));
+  var prev = aggregateDays(prevKeys);
+
+  var html = "";
+  html += '<div class="week-nav">';
+  html += '<button class="icon-btn" data-action="nav-week" data-delta="-7">\u2039</button>';
+  html += '<span class="lbl">Week of ' + parseKey(start).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "</span>";
+  html += '<button class="icon-btn" data-action="nav-week" data-delta="7">\u203a</button>';
+  html += "</div>";
+
+  html += '<div class="week-rows">';
+  keys.forEach(function (k) {
+    var t = totalsForEntries(loadEntries(k));
+    html += '<div class="week-row"><span class="wd mono">' + shortWeekday(k) + '</span><span class="barwrap">' + composeBarHtml(t.t, t.logged, 1440, "sm") + '</span><span class="hrs mono">' + fmtHM(t.logged) + "</span></div>";
+  });
+  html += "</div>";
+
+  html += '<div class="summary-head"><span class="label">Week total</span><span class="val mono">' + fmtHM(cur.logged) + " / " + fmtHM(cur.denom) + " logged</span></div>";
+  html += composeBarHtml(cur.totals, cur.logged, cur.denom);
+  html += '<div class="totals">' + totalsRowsHtml(cur.totals, cur.logged) + "</div>";
+
+  if (prev.logged > 0) {
+    html += '<div class="compare"><p class="compare-title">vs previous week</p>' + compareRowsHtml(cur.totals, cur.logged, prev.totals, prev.logged) + "</div>";
+  } else {
+    html += '<p class="hint" style="margin-top:16px;">Log last week too and this will show week-over-week change.</p>';
+  }
+
+  return html;
+}
+
+// ---------- month view ----------
+function renderMonth() {
+  var mk = state.selectedMonth;
+  var p = parseMonthKey(mk);
+  var total = daysInMonth(p.year, p.month);
+  var allKeys = dayKeysOfMonth(mk, 1, total);
+  var cur = aggregateDays(allKeys);
+  var prevMk = addMonths(mk, -1);
+  var pp = parseMonthKey(prevMk);
+  var prevKeys = dayKeysOfMonth(prevMk, 1, daysInMonth(pp.year, pp.month));
+  var prev = aggregateDays(prevKeys);
+
+  var html = "";
+  html += '<div class="week-nav">';
+  html += '<button class="icon-btn" data-action="nav-month" data-delta="-1">\u2039</button>';
+  html += '<span class="lbl">' + monthLabel(mk) + "</span>";
+  html += '<button class="icon-btn" data-action="nav-month" data-delta="1">\u203a</button>';
+  html += "</div>";
+
+  html += '<div class="summary-head"><span class="label">Month total</span><span class="val mono">' + fmtHM(cur.logged) + " / " + fmtHM(cur.denom) + " logged</span></div>";
+  html += composeBarHtml(cur.totals, cur.logged, cur.denom);
+  html += '<div class="totals">' + totalsRowsHtml(cur.totals, cur.logged) + "</div>";
+
+  if (prev.logged > 0) {
+    html += '<div class="compare"><p class="compare-title">vs previous month</p>' + compareRowsHtml(cur.totals, cur.logged, prev.totals, prev.logged) + "</div>";
+  }
+
+  html += '<p class="card-title" style="margin-top:24px;">By week</p>';
+  for (var start = 1; start <= total; start += 7) {
+    var end = Math.min(start + 6, total);
+    var keys = dayKeysOfMonth(mk, start, end);
+    var agg = aggregateDays(keys);
+    var weekNum = Math.floor((start - 1) / 7) + 1;
+    var rangeLabel = (start === end) ? String(start) : (start + "\u2013" + end);
+    html += '<div class="card">';
+    html += '<div class="summary-head"><span class="label">Week ' + weekNum + ' <span class="val mono">(' + rangeLabel + ')</span></span><span class="val mono">' + fmtHM(agg.logged) + "</span></div>";
+    html += composeBarHtml(agg.totals, agg.logged, agg.denom, "sm");
+    html += '<div class="totals" style="margin-top:10px;">' + totalsRowsHtml(agg.totals, agg.logged) + "</div>";
+    html += "</div>";
+  }
+
+  return html;
+}
+
+// ---------- manage categories view ----------
+function renderManage() {
+  var cats = loadCategories();
+  var active = cats.filter(function (c) { return !c.archived; });
+  var archived = cats.filter(function (c) { return c.archived; });
+
+  var html = "";
+  html += '<p class="card-title">Your categories</p>';
+  html += '<div class="cat-manage-list">';
+  active.forEach(function (c) {
+    html += '<div class="cat-manage-row">';
+    html += '<button type="button" class="dot-btn" data-action="cycle-color" data-id="' + c.id + '" style="background:' + c.color + '" aria-label="Change color"></button>';
+    html += '<input type="text" class="cat-name-input" data-action="rename-cat" data-id="' + c.id + '" value="' + escapeHtml(c.label) + '" />';
+    html += '<button type="button" class="mini-link" data-action="archive-cat" data-id="' + c.id + '">Remove</button>';
+    html += "</div>";
+  });
+  html += "</div>";
+  html += '<p class="hint" style="margin-top:8px;">Tap the color dot to cycle colors. Up to ' + MAX_ACTIVE_CATS + ' at a time — sleep, hobbies, whatever you track.</p>';
+
+  html += '<div class="card">';
+  html += '<p class="card-title">Add a category</p>';
+  html += '<input type="text" id="newcat-label" class="label-input" placeholder="e.g. Sleep" value="' + escapeHtml(state.newCat.label) + '" />';
+  html += '<div class="swatch-row">';
+  PALETTE.forEach(function (col) {
+    var sel = state.newCat.color === col;
+    html += '<button type="button" class="swatch' + (sel ? " selected" : "") + '" data-action="set-newcat-color" data-color="' + col + '" style="background:' + col + '"></button>';
+  });
+  html += "</div>";
+  html += '<button type="button" class="add-btn" style="margin-top:10px;" data-action="add-category">+ Add category</button>';
+  html += "</div>";
+
+  if (archived.length) {
+    html += '<p class="card-title">Removed</p>';
+    html += '<div class="cat-manage-list">';
+    archived.forEach(function (c) {
+      html += '<div class="cat-manage-row">';
+      html += '<span class="dot" style="background:' + c.color + ';opacity:0.5;width:14px;height:14px;"></span>';
+      html += '<span class="cat-manage-label">' + escapeHtml(c.label) + "</span>";
+      html += '<button type="button" class="mini-link" data-action="restore-cat" data-id="' + c.id + '">Restore</button>';
+      html += "</div>";
+    });
+    html += "</div>";
+  }
+
+  return html;
+}
+
+// ---------- backup / restore ----------
+function exportData() {
+  var data = {};
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (k.indexOf("entries_") === 0 || k === "categories") data[k] = localStorage.getItem(k);
+  }
+  var blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "hour-ledger-backup-" + TODAY_KEY + ".json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function importDataFile(file) {
+  var reader = new FileReader();
+  reader.onload = function (ev) {
+    try {
+      var data = JSON.parse(ev.target.result);
+      Object.keys(data).forEach(function (k) {
+        if (k.indexOf("entries_") === 0 || k === "categories") localStorage.setItem(k, data[k]);
+      });
+      resetDraftForDate(state.selectedDate);
+      render();
+      alert("Backup restored.");
+    } catch (e) {
+      alert("Could not read that backup file.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ---------- root render ----------
+function renderUnsafe() {
+  var html = "";
+  html += '<h1 class="serif">Hour Ledger</h1>';
+  html += '<p class="tagline">Where the day actually went.</p>';
+  html += '<div class="tabs">';
+  ["day", "week", "month", "manage"].forEach(function (v) {
+    html += '<button class="tab-btn' + (state.view === v ? " active" : "") + '" data-action="set-view" data-view="' + v + '">' + v + "</button>";
+  });
+  html += "</div>";
+  html += state.view === "day" ? renderDay() : state.view === "week" ? renderWeek() : state.view === "month" ? renderMonth() : renderManage();
+  html += '<div class="backup-row">';
+  html += '<button type="button" class="backup-btn" data-action="export-data">\u2b07 Export backup</button>';
+  html += '<button type="button" class="backup-btn" data-action="trigger-import">\u2b06 Restore backup</button>';
+  html += '</div>';
+  html += '<input type="file" id="import-file" accept="application/json" style="display:none" />';
+  html += '<p class="storage-note">Saved on this device, in this browser. Export a backup now and then so a browser hiccup can\u2019t wipe your log.</p>';
+  document.getElementById("app").innerHTML = html;
+}
+
+// Never let one bad saved entry (or any other bug) leave the screen blank —
+// fall back to a recovery screen with a way to clear just the broken day.
+function render() {
+  try {
+    renderUnsafe();
+  } catch (err) {
+    console.error(err);
+    document.getElementById("app").innerHTML =
+      '<div style="padding-top:40px;">' +
+      '<h1 class="serif">Hour Ledger</h1>' +
+      '<p class="tagline" style="margin-top:10px;">Something went wrong showing this screen.</p>' +
+      '<p class="hint" style="margin-top:14px;">One saved entry may be corrupted. You can clear just today (your other days are untouched), or export a backup first.</p>' +
+      '<div class="backup-row" style="margin-top:16px;">' +
+      '<button type="button" class="backup-btn" data-action="export-data">\u2b07 Export backup</button>' +
+      '<button type="button" class="backup-btn" data-action="clear-day">\u21ba Clear today</button>' +
+      "</div>" +
+      "</div>";
+  }
+}
+
+// ---------- events ----------
+document.addEventListener("click", function (e) {
+  var el = e.target.closest("[data-action]");
+  if (!el) return;
+  var action = el.getAttribute("data-action");
+  if (action === "set-view") { state.view = el.getAttribute("data-view"); render(); }
+  else if (action === "nav-day") { state.selectedDate = addDays(state.selectedDate, parseInt(el.getAttribute("data-delta"), 10)); resetDraftForDate(state.selectedDate); render(); }
+  else if (action === "nav-week") { state.selectedDate = addDays(state.selectedDate, parseInt(el.getAttribute("data-delta"), 10)); render(); }
+  else if (action === "nav-month") { state.selectedMonth = addMonths(state.selectedMonth, parseInt(el.getAttribute("data-delta"), 10)); render(); }
+  else if (action === "today") { state.selectedDate = TODAY_KEY; resetDraftForDate(state.selectedDate); render(); }
+  else if (action === "clear-day") { saveEntries(state.selectedDate, []); resetDraftForDate(state.selectedDate); render(); }
+  else if (action === "set-draft-cat") { state.draft.cat = el.getAttribute("data-cat"); render(); }
+  else if (action === "delete-entry") {
+    var id = el.getAttribute("data-id");
+    saveEntries(state.selectedDate, loadEntries(state.selectedDate).filter(function (en) { return String(en.id) !== id; }));
+    render();
+  } else if (action === "add-entry") {
+    var d = state.draft;
+    if (!d.cat) { alert("Add a category first, in the Manage tab."); return; }
+    if (!d.start || !d.end) { alert("Please set both a start and end time."); return; }
+    if (entryDuration(d) <= 0) { alert("End time must be after start time."); return; }
+    var entries = loadEntries(state.selectedDate);
+    entries.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 7), start: d.start, end: d.end, cat: d.cat, label: d.label.trim() });
+    saveEntries(state.selectedDate, entries);
+    state.draft = { start: d.end, end: "", cat: d.cat, label: "" };
+    render();
+  } else if (action === "export-data") {
+    exportData();
+  } else if (action === "trigger-import") {
+    var fileInput = document.getElementById("import-file");
+    if (fileInput) fileInput.click();
+  } else if (action === "cycle-color") {
+    var cid = el.getAttribute("data-id");
+    var cats1 = loadCategories();
+    var found1 = cats1.filter(function (c) { return c.id === cid; })[0];
+    if (found1) {
+      var idx = PALETTE.indexOf(found1.color);
+      found1.color = PALETTE[(idx + 1 + PALETTE.length) % PALETTE.length];
+      saveCategories(cats1);
+    }
+    render();
+  } else if (action === "archive-cat") {
+    var aid = el.getAttribute("data-id");
+    if (activeCategories().length <= 1) { alert("You need at least one active category."); return; }
+    var cats2 = loadCategories();
+    var found2 = cats2.filter(function (c) { return c.id === aid; })[0];
+    if (found2) { found2.archived = true; saveCategories(cats2); }
+    if (state.draft.cat === aid) {
+      var remain = activeCategories();
+      state.draft.cat = remain[0] ? remain[0].id : "";
+    }
+    render();
+  } else if (action === "restore-cat") {
+    if (activeCategories().length >= MAX_ACTIVE_CATS) { alert("You can have up to " + MAX_ACTIVE_CATS + " active categories at once. Remove one first."); return; }
+    var rid = el.getAttribute("data-id");
+    var cats3 = loadCategories();
+    var found3 = cats3.filter(function (c) { return c.id === rid; })[0];
+    if (found3) { found3.archived = false; saveCategories(cats3); }
+    render();
+  } else if (action === "set-newcat-color") {
+    state.newCat.color = el.getAttribute("data-color");
+    render();
+  } else if (action === "add-category") {
+    var label = (state.newCat.label || "").trim();
+    if (!label) { alert("Give the category a name first."); return; }
+    if (activeCategories().length >= MAX_ACTIVE_CATS) { alert("You can have up to " + MAX_ACTIVE_CATS + " active categories at once. Remove one first."); return; }
+    var cats4 = loadCategories();
+    var newId = "cat_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    cats4.push({ id: newId, label: label, color: state.newCat.color, archived: false });
+    saveCategories(cats4);
+    state.newCat = { label: "", color: PALETTE[0] };
+    render();
+  }
+});
+document.addEventListener("change", function (e) {
+  if (e.target.id === "import-file" && e.target.files && e.target.files[0]) {
+    importDataFile(e.target.files[0]);
+    return;
+  }
+  if (e.target.getAttribute && e.target.getAttribute("data-action") === "rename-cat") {
+    var id = e.target.getAttribute("data-id");
+    var newLabel = e.target.value.trim();
+    if (newLabel) {
+      var cats = loadCategories();
+      var found = cats.filter(function (c) { return c.id === id; })[0];
+      if (found) { found.label = newLabel; saveCategories(cats); }
+    }
+    render();
+  }
+});
+document.addEventListener("input", function (e) {
+  var el = e.target;
+  if (el.id === "entry-start") state.draft.start = el.value;
+  else if (el.id === "entry-end") state.draft.end = el.value;
+  else if (el.id === "entry-label") state.draft.label = el.value;
+  else if (el.id === "newcat-label") state.newCat.label = el.value;
+});
+
+render();
+
+// ---------- opening animation: full "Value Your Time" the first time ever,
+// a quick brand flash on every open after that ----------
+(function () {
+  var overlay = document.getElementById("introOverlay");
+  if (!overlay) return;
+
+  var ticksEl = document.getElementById("iTicks");
+  for (var i = 0; i < 12; i++) {
+    var major = i % 3 === 0;
+    var outer = 65, inner = major ? 56 : 60;
+    var ang = (i * 30 - 90) * Math.PI / 180;
+    var x1 = 100 + outer * Math.cos(ang), y1 = 100 + outer * Math.sin(ang);
+    var x2 = 100 + inner * Math.cos(ang), y2 = 100 + inner * Math.sin(ang);
+    var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+    line.setAttribute("class", "i-tick" + (major ? " major" : ""));
+    line.style.setProperty("--i", i);
+    ticksEl.appendChild(line);
+  }
+  var tagEl = document.getElementById("introTagline");
+  "Value Your Time".split("").forEach(function (ch, idx) {
+    var span = document.createElement("span");
+    span.textContent = ch === " " ? "\u00A0" : ch;
+    span.style.setProperty("--i", idx);
+    tagEl.appendChild(span);
+  });
+
+  var mode = "full";
+  overlay.classList.add(mode);
+  var holdMs = 2900;
+  var fadeMs = 500;
+
+  function leave() {
+    overlay.classList.add("leaving");
+    setTimeout(function () {
+      overlay.style.display = "none";
+    }, fadeMs);
+  }
+  overlay.addEventListener("click", leave);
+  setTimeout(leave, holdMs);
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("service-worker.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
