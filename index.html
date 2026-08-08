@@ -683,8 +683,6 @@ render();
 (function () {
   var overlay = document.getElementById("introOverlay");
   if (!overlay) return;
-  var seen = false;
-  try { seen = localStorage.getItem("hourledger_intro_seen") === "1"; } catch (e) {}
 
   var ticksEl = document.getElementById("iTicks");
   for (var i = 0; i < 12; i++) {
@@ -708,16 +706,15 @@ render();
     tagEl.appendChild(span);
   });
 
-  var mode = seen ? "quick" : "full";
+  var mode = "full";
   overlay.classList.add(mode);
-  var holdMs = mode === "full" ? 2900 : 550;
-  var fadeMs = mode === "full" ? 500 : 300;
+  var holdMs = 3900;
+  var fadeMs = 500;
 
   function leave() {
     overlay.classList.add("leaving");
     setTimeout(function () {
       overlay.style.display = "none";
-      try { localStorage.setItem("hourledger_intro_seen", "1"); } catch (e) {}
     }, fadeMs);
   }
   overlay.addEventListener("click", leave);
