@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="favicon.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-<meta name="theme-color" content="#EDEFE2" />
+<meta name="theme-color" content="#120C24" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Hour Ledger" />
@@ -97,10 +97,54 @@
   .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .swatch { width: 26px; height: 26px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
   .swatch.selected { border-color: var(--ink); }
+
+  #introOverlay {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #120C24, #2E1B52);
+    transition: opacity 0.5s ease-in;
+  }
+  #introOverlay.quick { transition: opacity 0.3s ease-in; }
+  #introOverlay.leaving { opacity: 0; pointer-events: none; }
+  #introOverlay svg { width: 120px; height: 120px; overflow: visible; }
+  #introOverlay .i-ring { fill: none; stroke: #C9A25A; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 440; stroke-dashoffset: 440; }
+  #introOverlay .i-tick { stroke: #C9A25A; stroke-width: 3; opacity: 0; }
+  #introOverlay .i-tick.major { stroke-width: 5; }
+  #introOverlay .i-hand { stroke: #E7C98A; stroke-linecap: round; transform-origin: 100px 100px; opacity: 0; }
+  #introOverlay .i-pivot { fill: #E7C98A; opacity: 0; }
+  #introOverlay.full .i-ring { animation: iDrawRing 0.9s ease-out 0.1s forwards; }
+  @keyframes iDrawRing { to { stroke-dashoffset: 0; } }
+  #introOverlay.full .i-tick { animation: iFadeIn 0.4s ease-out forwards; animation-delay: calc(var(--i) * 0.02s + 0.7s); }
+  #introOverlay.full .i-hour { animation: iFadeIn 0.3s ease-out 1.0s forwards, iSweepHour 0.7s cubic-bezier(.2,.9,.3,1) 1.0s forwards; }
+  #introOverlay.full .i-min { animation: iFadeIn 0.3s ease-out 1.05s forwards, iSweepMin 0.7s cubic-bezier(.2,.9,.3,1) 1.05s forwards; }
+  @keyframes iSweepHour { from { transform: rotate(0deg); } to { transform: rotate(300deg); } }
+  @keyframes iSweepMin { from { transform: rotate(0deg); } to { transform: rotate(60deg); } }
+  @keyframes iFadeIn { to { opacity: 1; } }
+  #introOverlay.full .i-pivot { animation: iPopIn 0.3s ease-out 1.6s forwards; }
+  @keyframes iPopIn { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+  #introOverlay.quick .i-ring { stroke-dashoffset: 0; animation: iFadeIn 0.25s ease-out forwards; }
+  #introOverlay.quick .i-tick { animation: iFadeIn 0.2s ease-out 0.05s forwards; }
+  #introOverlay.quick .i-hour { opacity: 1; transform: rotate(300deg); animation: iFadeIn 0.2s ease-out forwards; }
+  #introOverlay.quick .i-min { opacity: 1; transform: rotate(60deg); animation: iFadeIn 0.2s ease-out forwards; }
+  #introOverlay.quick .i-pivot { animation: iFadeIn 0.2s ease-out forwards; }
+  .intro-tagline { margin-top: 22px; font-family: Georgia, "Times New Roman", serif; font-size: 19px; letter-spacing: 0.02em; color: #E7C98A; display: flex; }
+  .intro-tagline span { opacity: 0; display: inline-block; animation: iLetterIn 0.5s ease-out forwards; animation-delay: calc(var(--i) * 0.045s + 2.0s); }
+  @keyframes iLetterIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  #introOverlay.quick .intro-tagline { display: none; }
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<div id="introOverlay" class="intro-overlay">
+  <svg viewBox="0 0 200 200">
+    <circle class="i-ring" cx="100" cy="100" r="70" />
+    <g id="iTicks"></g>
+    <line class="i-hand i-hour" x1="100" y1="100" x2="100" y2="62" stroke-width="5" />
+    <line class="i-hand i-min" x1="100" y1="100" x2="100" y2="48" stroke-width="3.5" />
+    <circle class="i-pivot" cx="100" cy="100" r="4" />
+  </svg>
+  <div class="intro-tagline" id="introTagline"></div>
+</div>
 <script>
 // ---------- categories ----------
 var DEFAULT_CATS = [
@@ -633,6 +677,52 @@ document.addEventListener("input", function (e) {
 });
 
 render();
+
+// ---------- opening animation: full "Value Your Time" the first time ever,
+// a quick brand flash on every open after that ----------
+(function () {
+  var overlay = document.getElementById("introOverlay");
+  if (!overlay) return;
+  var seen = false;
+  try { seen = localStorage.getItem("hourledger_intro_seen") === "1"; } catch (e) {}
+
+  var ticksEl = document.getElementById("iTicks");
+  for (var i = 0; i < 12; i++) {
+    var major = i % 3 === 0;
+    var outer = 65, inner = major ? 56 : 60;
+    var ang = (i * 30 - 90) * Math.PI / 180;
+    var x1 = 100 + outer * Math.cos(ang), y1 = 100 + outer * Math.sin(ang);
+    var x2 = 100 + inner * Math.cos(ang), y2 = 100 + inner * Math.sin(ang);
+    var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+    line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+    line.setAttribute("class", "i-tick" + (major ? " major" : ""));
+    line.style.setProperty("--i", i);
+    ticksEl.appendChild(line);
+  }
+  var tagEl = document.getElementById("introTagline");
+  "Value Your Time".split("").forEach(function (ch, idx) {
+    var span = document.createElement("span");
+    span.textContent = ch === " " ? "\u00A0" : ch;
+    span.style.setProperty("--i", idx);
+    tagEl.appendChild(span);
+  });
+
+  var mode = seen ? "quick" : "full";
+  overlay.classList.add(mode);
+  var holdMs = mode === "full" ? 2900 : 550;
+  var fadeMs = mode === "full" ? 500 : 300;
+
+  function leave() {
+    overlay.classList.add("leaving");
+    setTimeout(function () {
+      overlay.style.display = "none";
+      try { localStorage.setItem("hourledger_intro_seen", "1"); } catch (e) {}
+    }, fadeMs);
+  }
+  overlay.addEventListener("click", leave);
+  setTimeout(leave, holdMs);
+})();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
