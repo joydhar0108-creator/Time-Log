@@ -28,7 +28,7 @@
   h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
   .tagline { margin: 2px 0 0; font-size: 14px; color: var(--ink-soft); }
   .tabs { display: flex; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin: 20px 0 16px; }
-  .tab-btn { flex: 1; border: none; background: transparent; padding: 9px 0; font-size: 14px; font-weight: 500; color: var(--ink-soft); text-transform: capitalize; }
+  .tab-btn { flex: 1; border: none; background: transparent; padding: 9px 0; font-size: 13px; font-weight: 500; color: var(--ink-soft); text-transform: capitalize; }
   .tab-btn.active { background: var(--ink); color: var(--paper); }
   .nav-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
   .icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 16px; }
@@ -43,8 +43,8 @@
   .add-field { flex: 1; }
   .add-field .lbl { font-size: 11px; color: var(--ink-soft); margin-bottom: 3px; }
   .add-field input[type="time"], input[type="text"].label-input { width: 100%; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); padding: 7px 8px; font-size: 14px; font-family: inherit; }
-  .cat-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
-  .cat-mini-btn { display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); padding: 7px 8px; font-size: 13px; }
+  .cat-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .cat-mini-btn { display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); padding: 7px 8px; font-size: 13px; text-align: left; }
   input[type="text"].label-input { margin-bottom: 10px; }
   .add-btn { width: 100%; border: none; border-radius: 8px; background: var(--ink); color: var(--paper); padding: 10px; font-size: 14px; font-weight: 500; }
 
@@ -87,20 +87,60 @@
   .storage-note { font-size: 12px; color: var(--ink-soft); text-align: center; margin-top: 28px; }
   .backup-row { display: flex; gap: 10px; margin-top: 20px; }
   .backup-btn { flex: 1; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-deep); color: var(--ink); padding: 9px 0; font-size: 13px; font-family: inherit; text-align: center; }
+
+  .cat-manage-list { display: flex; flex-direction: column; gap: 8px; }
+  .cat-manage-row { display: flex; align-items: center; gap: 10px; }
+  .dot-btn { width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--rule); flex: 0 0 auto; padding: 0; }
+  .cat-name-input { flex: 1; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 7px 8px; font-size: 14px; font-family: inherit; min-width: 0; }
+  .cat-manage-label { flex: 1; font-size: 14px; }
+  .mini-link { border: none; background: none; color: var(--ink-soft); font-size: 12px; text-decoration: underline; padding: 4px; flex: 0 0 auto; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch { width: 26px; height: 26px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
+  .swatch.selected { border-color: var(--ink); }
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <script>
 // ---------- categories ----------
-var CATS = [
+var DEFAULT_CATS = [
   { id: "essential", label: "Essential", color: "#3F6B4A" },
   { id: "invest", label: "Self-Investment", color: "#2C5F8A" },
   { id: "distraction", label: "Distraction", color: "#B23B2E" },
   { id: "work", label: "Work", color: "#2F2A3E" }
 ];
+var PALETTE = ["#3F6B4A", "#2C5F8A", "#B23B2E", "#2F2A3E", "#8A6D2C", "#3F6B7A", "#7A3F6B", "#5C6455", "#A0522D", "#3B5C8C"];
+var MAX_ACTIVE_CATS = 8;
 var EMPTY_FILL = "#DEE1D0", INK_SOFT = "#5C6455";
-function catById(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i]; return null; }
+
+function loadCategories() {
+  try {
+    var raw = localStorage.getItem("categories");
+    if (raw) { var p = JSON.parse(raw); if (Array.isArray(p) && p.length) return p; }
+  } catch (e) {}
+  var seeded = DEFAULT_CATS.map(function (c) { return { id: c.id, label: c.label, color: c.color, archived: false }; });
+  saveCategories(seeded);
+  return seeded;
+}
+function saveCategories(list) { try { localStorage.setItem("categories", JSON.stringify(list)); } catch (e) {} }
+function activeCategories() { return loadCategories().filter(function (c) { return !c.archived; }); }
+function catById(id) {
+  var list = loadCategories();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+function relevantCategories(totalsMap) {
+  var list = loadCategories();
+  var result = list.filter(function (c) { return !c.archived; });
+  list.forEach(function (c) { if (c.archived && totalsMap[c.id] > 0) result.push(c); });
+  return result;
+}
+function relevantCategoriesForCompare(curMap, prevMap) {
+  var list = loadCategories();
+  var result = list.filter(function (c) { return !c.archived; });
+  list.forEach(function (c) { if (c.archived && ((curMap[c.id] || 0) > 0 || (prevMap[c.id] || 0) > 0)) result.push(c); });
+  return result;
+}
 function escapeHtml(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
 // ---------- date helpers ----------
@@ -111,6 +151,18 @@ function startOfWeek(key) { var d = parseKey(key); var day = d.getDay(); d.setDa
 function niceLabel(key) { return parseKey(key).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); }
 function shortWeekday(key) { return parseKey(key).toLocaleDateString(undefined, { weekday: "short" }); }
 var TODAY_KEY = fmtKey(new Date());
+
+// ---------- month helpers ----------
+function daysInMonth(year, monthIdx) { return new Date(year, monthIdx + 1, 0).getDate(); }
+function parseMonthKey(mk) { var p = mk.split("-").map(Number); return { year: p[0], month: p[1] - 1 }; }
+function addMonths(mk, n) { var p = parseMonthKey(mk); var d = new Date(p.year, p.month + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+function monthLabel(mk) { var p = parseMonthKey(mk); return new Date(p.year, p.month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }); }
+function dayKeysOfMonth(mk, startDay, endDay) {
+  var p = parseMonthKey(mk);
+  var keys = [];
+  for (var d = startDay; d <= endDay; d++) keys.push(fmtKey(new Date(p.year, p.month, d)));
+  return keys;
+}
 
 // ---------- time / duration helpers ----------
 function minutesOf(t) { var p = t.split(":").map(Number); return p[0] * 60 + (p[1] || 0); }
@@ -138,51 +190,78 @@ function loadEntries(key) {
 function saveEntries(key, arr) { try { localStorage.setItem("entries_" + key, JSON.stringify(arr)); } catch (e) {} }
 
 function totalsForEntries(entries) {
-  var t = { essential: 0, invest: 0, distraction: 0, work: 0 };
-  (entries || []).forEach(function (e) { if (t[e.cat] !== undefined) t[e.cat] += entryDuration(e); });
-  var logged = Object.values(t).reduce(function (a, b) { return a + b; }, 0);
+  var t = {};
+  var logged = 0;
+  (entries || []).forEach(function (e) {
+    var dur = entryDuration(e);
+    t[e.cat] = (t[e.cat] || 0) + dur;
+    logged += dur;
+  });
   return { t: t, logged: logged };
+}
+function aggregateDays(keys) {
+  var totals = {};
+  var logged = 0;
+  keys.forEach(function (k) {
+    var t = totalsForEntries(loadEntries(k));
+    Object.keys(t.t).forEach(function (id) { totals[id] = (totals[id] || 0) + t.t[id]; });
+    logged += t.logged;
+  });
+  return { totals: totals, logged: logged, denom: keys.length * 1440 };
 }
 
 // ---------- state ----------
-var state = { selectedDate: TODAY_KEY, view: "day", draft: { start: "", end: "", cat: CATS[0].id, label: "" } };
+var state = {
+  selectedDate: TODAY_KEY,
+  selectedMonth: TODAY_KEY.slice(0, 7),
+  view: "day",
+  draft: { start: "", end: "", cat: (activeCategories()[0] || {}).id || "", label: "" },
+  newCat: { label: "", color: PALETTE[0] }
+};
 
 function resetDraftForDate(key) {
   var entries = loadEntries(key).slice().sort(function (a, b) { return minutesOf(a.start) - minutesOf(b.start); });
   var suggestedStart = entries.length ? entries[entries.length - 1].end : "";
-  state.draft = { start: suggestedStart, end: "", cat: state.draft.cat, label: "" };
+  var cats = activeCategories();
+  var keepCat = cats.some(function (c) { return c.id === state.draft.cat; }) ? state.draft.cat : (cats[0] ? cats[0].id : "");
+  state.draft = { start: suggestedStart, end: "", cat: keepCat, label: "" };
 }
 
 // ---------- render helpers ----------
-function composeBarHtml(totals, logged, denom, sizeClass) {
+function composeBarHtml(totalsMap, logged, denom, sizeClass) {
   var d = Math.max(denom, logged, 1);
   var segs = "";
-  CATS.forEach(function (c) { if (totals[c.id] > 0) segs += '<div style="background:' + c.color + ";width:" + (totals[c.id] / d * 100) + '%"></div>'; });
+  relevantCategories(totalsMap).forEach(function (c) {
+    if (totalsMap[c.id] > 0) segs += '<div style="background:' + c.color + ";width:" + (totalsMap[c.id] / d * 100) + '%"></div>';
+  });
   var unlogged = Math.max(d - logged, 0);
   if (unlogged > 0) segs += '<div style="background:' + EMPTY_FILL + ";width:" + (unlogged / d * 100) + '%"></div>';
   return '<div class="bar' + (sizeClass ? " " + sizeClass : "") + '">' + segs + "</div>";
 }
-function totalsRowsHtml(totals, logged) {
-  return CATS.map(function (c) {
-    var mins = totals[c.id];
+function totalsRowsHtml(totalsMap, logged) {
+  var cats = relevantCategories(totalsMap);
+  if (!cats.length) return '<p class="hint">No categories yet — add one in Manage.</p>';
+  return cats.map(function (c) {
+    var mins = totalsMap[c.id] || 0;
     var pct = logged ? Math.round(mins / logged * 100) : 0;
-    return '<div class="totals-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + c.label + '</span><span class="val mono">' + fmtHM(mins) + (mins > 0 ? " · " + pct + "%" : "") + "</span></div>";
+    return '<div class="totals-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + escapeHtml(c.label) + '</span><span class="val mono">' + fmtHM(mins) + (mins > 0 ? " · " + pct + "%" : "") + "</span></div>";
   }).join("");
 }
 function compareRowsHtml(curTotals, curLogged, prevTotals, prevLogged) {
-  return CATS.map(function (c) {
-    var curPct = curLogged ? Math.round(curTotals[c.id] / curLogged * 100) : 0;
-    var prevPct = prevLogged ? Math.round(prevTotals[c.id] / prevLogged * 100) : 0;
+  var cats = relevantCategoriesForCompare(curTotals, prevTotals);
+  return cats.map(function (c) {
+    var curPct = curLogged ? Math.round((curTotals[c.id] || 0) / curLogged * 100) : 0;
+    var prevPct = prevLogged ? Math.round((prevTotals[c.id] || 0) / prevLogged * 100) : 0;
     var delta = curPct - prevPct;
     var sign = delta > 0 ? "+" : "";
-    return '<div class="compare-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + c.label + '</span><span class="val mono">' + curPct + "% (" + sign + delta + "pt)</span></div>";
+    return '<div class="compare-row"><span class="name"><span class="dot" style="background:' + c.color + '"></span>' + escapeHtml(c.label) + '</span><span class="val mono">' + curPct + "% (" + sign + delta + "pt)</span></div>";
   }).join("");
 }
 function entriesListHtml(entries) {
   if (!entries.length) return '<p class="hint">No blocks logged yet today — add your first one above.</p>';
   var sorted = entries.slice().sort(function (a, b) { return minutesOf(a.start) - minutesOf(b.start); });
   return '<div class="entry-list">' + sorted.map(function (e) {
-    var cat = catById(e.cat);
+    var cat = catById(e.cat) || { color: EMPTY_FILL, label: "Unknown" };
     return '<div class="entry-row">' +
       '<span class="dot" style="background:' + cat.color + '"></span>' +
       '<div class="entry-main"><div class="entry-time mono">' + e.start + '\u2013' + e.end + ' <span class="entry-dur">(' + fmtHM(entryDuration(e)) + ')</span></div>' +
@@ -199,6 +278,7 @@ function renderDay() {
   var totals = totalsForEntries(entries);
   var denom = 1440;
   var d = state.draft;
+  var cats = activeCategories();
 
   var html = "";
   html += '<div class="nav-row">';
@@ -219,13 +299,18 @@ function renderDay() {
   html += '<div class="add-field"><div class="lbl">End</div><input type="time" id="entry-end" value="' + d.end + '" /></div>';
   html += "</div>";
   html += '<div class="cat-mini-grid">';
-  CATS.forEach(function (c) {
-    var active = d.cat === c.id;
-    html += '<button type="button" class="cat-mini-btn" data-action="set-draft-cat" data-cat="' + c.id + '" style="' + (active ? "border-color:" + c.color + ";background:" + c.color + "22" : "") + '">';
-    html += '<span class="dot" style="background:' + c.color + ';margin-top:0"></span>' + c.label;
-    html += "</button>";
-  });
+  if (!cats.length) {
+    html += '<p class="hint" style="margin:0;">No categories yet — add one in Manage.</p>';
+  } else {
+    cats.forEach(function (c) {
+      var active = d.cat === c.id;
+      html += '<button type="button" class="cat-mini-btn" data-action="set-draft-cat" data-cat="' + c.id + '" style="' + (active ? "border-color:" + c.color + ";background:" + c.color + "22" : "") + '">';
+      html += '<span class="dot" style="background:' + c.color + ';margin-top:0"></span>' + escapeHtml(c.label);
+      html += "</button>";
+    });
+  }
   html += "</div>";
+  html += '<button type="button" class="link-btn" data-action="set-view" data-view="manage" style="margin-bottom:10px;">Manage categories</button><br/>';
   html += '<input type="text" id="entry-label" class="label-input" placeholder="what were you doing? (optional)" value="' + escapeHtml(d.label) + '" />';
   html += '<button type="button" class="add-btn" data-action="add-entry">+ Add block</button>';
   html += "</div>";
@@ -249,22 +334,12 @@ function renderDay() {
 }
 
 // ---------- week view ----------
-function aggregateWeek(keys) {
-  var totals = { essential: 0, invest: 0, distraction: 0, work: 0 };
-  var logged = 0;
-  keys.forEach(function (k) {
-    var t = totalsForEntries(loadEntries(k));
-    CATS.forEach(function (c) { totals[c.id] += t.t[c.id]; });
-    logged += t.logged;
-  });
-  return { totals: totals, logged: logged, denom: keys.length * 1440 };
-}
 function renderWeek() {
   var start = startOfWeek(state.selectedDate);
   var keys = []; for (var i = 0; i < 7; i++) keys.push(addDays(start, i));
-  var cur = aggregateWeek(keys);
+  var cur = aggregateDays(keys);
   var prevKeys = []; for (var j = 0; j < 7; j++) prevKeys.push(addDays(start, -7 + j));
-  var prev = aggregateWeek(prevKeys);
+  var prev = aggregateDays(prevKeys);
 
   var html = "";
   html += '<div class="week-nav">';
@@ -293,12 +368,103 @@ function renderWeek() {
   return html;
 }
 
+// ---------- month view ----------
+function renderMonth() {
+  var mk = state.selectedMonth;
+  var p = parseMonthKey(mk);
+  var total = daysInMonth(p.year, p.month);
+  var allKeys = dayKeysOfMonth(mk, 1, total);
+  var cur = aggregateDays(allKeys);
+  var prevMk = addMonths(mk, -1);
+  var pp = parseMonthKey(prevMk);
+  var prevKeys = dayKeysOfMonth(prevMk, 1, daysInMonth(pp.year, pp.month));
+  var prev = aggregateDays(prevKeys);
+
+  var html = "";
+  html += '<div class="week-nav">';
+  html += '<button class="icon-btn" data-action="nav-month" data-delta="-1">\u2039</button>';
+  html += '<span class="lbl">' + monthLabel(mk) + "</span>";
+  html += '<button class="icon-btn" data-action="nav-month" data-delta="1">\u203a</button>';
+  html += "</div>";
+
+  html += '<div class="summary-head"><span class="label">Month total</span><span class="val mono">' + fmtHM(cur.logged) + " / " + fmtHM(cur.denom) + " logged</span></div>";
+  html += composeBarHtml(cur.totals, cur.logged, cur.denom);
+  html += '<div class="totals">' + totalsRowsHtml(cur.totals, cur.logged) + "</div>";
+
+  if (prev.logged > 0) {
+    html += '<div class="compare"><p class="compare-title">vs previous month</p>' + compareRowsHtml(cur.totals, cur.logged, prev.totals, prev.logged) + "</div>";
+  }
+
+  html += '<p class="card-title" style="margin-top:24px;">By week</p>';
+  for (var start = 1; start <= total; start += 7) {
+    var end = Math.min(start + 6, total);
+    var keys = dayKeysOfMonth(mk, start, end);
+    var agg = aggregateDays(keys);
+    var weekNum = Math.floor((start - 1) / 7) + 1;
+    var rangeLabel = (start === end) ? String(start) : (start + "\u2013" + end);
+    html += '<div class="card">';
+    html += '<div class="summary-head"><span class="label">Week ' + weekNum + ' <span class="val mono">(' + rangeLabel + ')</span></span><span class="val mono">' + fmtHM(agg.logged) + "</span></div>";
+    html += composeBarHtml(agg.totals, agg.logged, agg.denom, "sm");
+    html += '<div class="totals" style="margin-top:10px;">' + totalsRowsHtml(agg.totals, agg.logged) + "</div>";
+    html += "</div>";
+  }
+
+  return html;
+}
+
+// ---------- manage categories view ----------
+function renderManage() {
+  var cats = loadCategories();
+  var active = cats.filter(function (c) { return !c.archived; });
+  var archived = cats.filter(function (c) { return c.archived; });
+
+  var html = "";
+  html += '<p class="card-title">Your categories</p>';
+  html += '<div class="cat-manage-list">';
+  active.forEach(function (c) {
+    html += '<div class="cat-manage-row">';
+    html += '<button type="button" class="dot-btn" data-action="cycle-color" data-id="' + c.id + '" style="background:' + c.color + '" aria-label="Change color"></button>';
+    html += '<input type="text" class="cat-name-input" data-action="rename-cat" data-id="' + c.id + '" value="' + escapeHtml(c.label) + '" />';
+    html += '<button type="button" class="mini-link" data-action="archive-cat" data-id="' + c.id + '">Remove</button>';
+    html += "</div>";
+  });
+  html += "</div>";
+  html += '<p class="hint" style="margin-top:8px;">Tap the color dot to cycle colors. Up to ' + MAX_ACTIVE_CATS + ' at a time — sleep, hobbies, whatever you track.</p>';
+
+  html += '<div class="card">';
+  html += '<p class="card-title">Add a category</p>';
+  html += '<input type="text" id="newcat-label" class="label-input" placeholder="e.g. Sleep" value="' + escapeHtml(state.newCat.label) + '" />';
+  html += '<div class="swatch-row">';
+  PALETTE.forEach(function (col) {
+    var sel = state.newCat.color === col;
+    html += '<button type="button" class="swatch' + (sel ? " selected" : "") + '" data-action="set-newcat-color" data-color="' + col + '" style="background:' + col + '"></button>';
+  });
+  html += "</div>";
+  html += '<button type="button" class="add-btn" style="margin-top:10px;" data-action="add-category">+ Add category</button>';
+  html += "</div>";
+
+  if (archived.length) {
+    html += '<p class="card-title">Removed</p>';
+    html += '<div class="cat-manage-list">';
+    archived.forEach(function (c) {
+      html += '<div class="cat-manage-row">';
+      html += '<span class="dot" style="background:' + c.color + ';opacity:0.5;width:14px;height:14px;"></span>';
+      html += '<span class="cat-manage-label">' + escapeHtml(c.label) + "</span>";
+      html += '<button type="button" class="mini-link" data-action="restore-cat" data-id="' + c.id + '">Restore</button>';
+      html += "</div>";
+    });
+    html += "</div>";
+  }
+
+  return html;
+}
+
 // ---------- backup / restore ----------
 function exportData() {
   var data = {};
   for (var i = 0; i < localStorage.length; i++) {
     var k = localStorage.key(i);
-    if (k.indexOf("entries_") === 0) data[k] = localStorage.getItem(k);
+    if (k.indexOf("entries_") === 0 || k === "categories") data[k] = localStorage.getItem(k);
   }
   var blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   var url = URL.createObjectURL(blob);
@@ -316,7 +482,7 @@ function importDataFile(file) {
     try {
       var data = JSON.parse(ev.target.result);
       Object.keys(data).forEach(function (k) {
-        if (k.indexOf("entries_") === 0) localStorage.setItem(k, data[k]);
+        if (k.indexOf("entries_") === 0 || k === "categories") localStorage.setItem(k, data[k]);
       });
       resetDraftForDate(state.selectedDate);
       render();
@@ -334,11 +500,11 @@ function renderUnsafe() {
   html += '<h1 class="serif">Hour Ledger</h1>';
   html += '<p class="tagline">Where the day actually went.</p>';
   html += '<div class="tabs">';
-  ["day", "week"].forEach(function (v) {
+  ["day", "week", "month", "manage"].forEach(function (v) {
     html += '<button class="tab-btn' + (state.view === v ? " active" : "") + '" data-action="set-view" data-view="' + v + '">' + v + "</button>";
   });
   html += "</div>";
-  html += state.view === "day" ? renderDay() : renderWeek();
+  html += state.view === "day" ? renderDay() : state.view === "week" ? renderWeek() : state.view === "month" ? renderMonth() : renderManage();
   html += '<div class="backup-row">';
   html += '<button type="button" class="backup-btn" data-action="export-data">\u2b07 Export backup</button>';
   html += '<button type="button" class="backup-btn" data-action="trigger-import">\u2b06 Restore backup</button>';
@@ -358,11 +524,11 @@ function render() {
     document.getElementById("app").innerHTML =
       '<div style="padding-top:40px;">' +
       '<h1 class="serif">Hour Ledger</h1>' +
-      '<p class="tagline" style="margin-top:10px;">Something went wrong showing ' + escapeHtml(state.selectedDate) + ".</p>" +
-      '<p class="hint" style="margin-top:14px;">One saved entry on this day may be corrupted. You can clear just this day (your other days are untouched), or export a backup first.</p>' +
+      '<p class="tagline" style="margin-top:10px;">Something went wrong showing this screen.</p>' +
+      '<p class="hint" style="margin-top:14px;">One saved entry may be corrupted. You can clear just today (your other days are untouched), or export a backup first.</p>' +
       '<div class="backup-row" style="margin-top:16px;">' +
       '<button type="button" class="backup-btn" data-action="export-data">\u2b07 Export backup</button>' +
-      '<button type="button" class="backup-btn" data-action="clear-day">\u21ba Clear this day</button>' +
+      '<button type="button" class="backup-btn" data-action="clear-day">\u21ba Clear today</button>' +
       "</div>" +
       "</div>";
   }
@@ -376,6 +542,7 @@ document.addEventListener("click", function (e) {
   if (action === "set-view") { state.view = el.getAttribute("data-view"); render(); }
   else if (action === "nav-day") { state.selectedDate = addDays(state.selectedDate, parseInt(el.getAttribute("data-delta"), 10)); resetDraftForDate(state.selectedDate); render(); }
   else if (action === "nav-week") { state.selectedDate = addDays(state.selectedDate, parseInt(el.getAttribute("data-delta"), 10)); render(); }
+  else if (action === "nav-month") { state.selectedMonth = addMonths(state.selectedMonth, parseInt(el.getAttribute("data-delta"), 10)); render(); }
   else if (action === "today") { state.selectedDate = TODAY_KEY; resetDraftForDate(state.selectedDate); render(); }
   else if (action === "clear-day") { saveEntries(state.selectedDate, []); resetDraftForDate(state.selectedDate); render(); }
   else if (action === "set-draft-cat") { state.draft.cat = el.getAttribute("data-cat"); render(); }
@@ -385,6 +552,7 @@ document.addEventListener("click", function (e) {
     render();
   } else if (action === "add-entry") {
     var d = state.draft;
+    if (!d.cat) { alert("Add a category first, in the Manage tab."); return; }
     if (!d.start || !d.end) { alert("Please set both a start and end time."); return; }
     if (entryDuration(d) <= 0) { alert("End time must be after start time."); return; }
     var entries = loadEntries(state.selectedDate);
@@ -397,11 +565,63 @@ document.addEventListener("click", function (e) {
   } else if (action === "trigger-import") {
     var fileInput = document.getElementById("import-file");
     if (fileInput) fileInput.click();
+  } else if (action === "cycle-color") {
+    var cid = el.getAttribute("data-id");
+    var cats1 = loadCategories();
+    var found1 = cats1.filter(function (c) { return c.id === cid; })[0];
+    if (found1) {
+      var idx = PALETTE.indexOf(found1.color);
+      found1.color = PALETTE[(idx + 1 + PALETTE.length) % PALETTE.length];
+      saveCategories(cats1);
+    }
+    render();
+  } else if (action === "archive-cat") {
+    var aid = el.getAttribute("data-id");
+    if (activeCategories().length <= 1) { alert("You need at least one active category."); return; }
+    var cats2 = loadCategories();
+    var found2 = cats2.filter(function (c) { return c.id === aid; })[0];
+    if (found2) { found2.archived = true; saveCategories(cats2); }
+    if (state.draft.cat === aid) {
+      var remain = activeCategories();
+      state.draft.cat = remain[0] ? remain[0].id : "";
+    }
+    render();
+  } else if (action === "restore-cat") {
+    if (activeCategories().length >= MAX_ACTIVE_CATS) { alert("You can have up to " + MAX_ACTIVE_CATS + " active categories at once. Remove one first."); return; }
+    var rid = el.getAttribute("data-id");
+    var cats3 = loadCategories();
+    var found3 = cats3.filter(function (c) { return c.id === rid; })[0];
+    if (found3) { found3.archived = false; saveCategories(cats3); }
+    render();
+  } else if (action === "set-newcat-color") {
+    state.newCat.color = el.getAttribute("data-color");
+    render();
+  } else if (action === "add-category") {
+    var label = (state.newCat.label || "").trim();
+    if (!label) { alert("Give the category a name first."); return; }
+    if (activeCategories().length >= MAX_ACTIVE_CATS) { alert("You can have up to " + MAX_ACTIVE_CATS + " active categories at once. Remove one first."); return; }
+    var cats4 = loadCategories();
+    var newId = "cat_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    cats4.push({ id: newId, label: label, color: state.newCat.color, archived: false });
+    saveCategories(cats4);
+    state.newCat = { label: "", color: PALETTE[0] };
+    render();
   }
 });
 document.addEventListener("change", function (e) {
   if (e.target.id === "import-file" && e.target.files && e.target.files[0]) {
     importDataFile(e.target.files[0]);
+    return;
+  }
+  if (e.target.getAttribute && e.target.getAttribute("data-action") === "rename-cat") {
+    var id = e.target.getAttribute("data-id");
+    var newLabel = e.target.value.trim();
+    if (newLabel) {
+      var cats = loadCategories();
+      var found = cats.filter(function (c) { return c.id === id; })[0];
+      if (found) { found.label = newLabel; saveCategories(cats); }
+    }
+    render();
   }
 });
 document.addEventListener("input", function (e) {
@@ -409,6 +629,7 @@ document.addEventListener("input", function (e) {
   if (el.id === "entry-start") state.draft.start = el.value;
   else if (el.id === "entry-end") state.draft.end = el.value;
   else if (el.id === "entry-label") state.draft.label = el.value;
+  else if (el.id === "newcat-label") state.newCat.label = el.value;
 });
 
 render();
