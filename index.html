@@ -34,6 +34,7 @@
   .icon-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 16px; }
   .date-label { font-size: 18px; text-align: center; line-height: 1.2; }
   .util-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 6px 0 18px; font-size: 12px; }
+  .jump-date-input { font-size: 12px; font-family: inherit; color: var(--ink-soft); background: transparent; border: none; border-bottom: 1px solid var(--ink-soft); padding: 0 0 1px; }
   .link-btn { border: none; background: none; color: var(--ink-soft); text-decoration: underline; font-size: 12px; padding: 0; }
   .clear-btn { border: none; background: none; color: var(--ink-soft); font-size: 12px; padding: 0; display: flex; align-items: center; gap: 4px; }
 
@@ -114,7 +115,7 @@
   #introOverlay .i-pivot { fill: #E7C98A; opacity: 0; }
   #introOverlay.full .i-ring { animation: iDrawRing 0.9s ease-out 0.1s forwards; }
   @keyframes iDrawRing { to { stroke-dashoffset: 0; } }
-  #introOverlay.full .i-tick { animation: iFadeIn 0.4s ease-out forwards; animation-delay: calc(var(--i) * 0.02s + 0.7s); }
+  #introOverlay.full .i-tick { animation: iFadeIn 0.4s ease-out forwards; }
   #introOverlay.full .i-hour { animation: iFadeIn 0.3s ease-out 1.0s forwards, iSweepHour 0.7s cubic-bezier(.2,.9,.3,1) 1.0s forwards; }
   #introOverlay.full .i-min { animation: iFadeIn 0.3s ease-out 1.05s forwards, iSweepMin 0.7s cubic-bezier(.2,.9,.3,1) 1.05s forwards; }
   @keyframes iSweepHour { from { transform: rotate(0deg); } to { transform: rotate(300deg); } }
@@ -128,7 +129,7 @@
   #introOverlay.quick .i-min { opacity: 1; transform: rotate(60deg); animation: iFadeIn 0.2s ease-out forwards; }
   #introOverlay.quick .i-pivot { animation: iFadeIn 0.2s ease-out forwards; }
   .intro-tagline { margin-top: 22px; font-family: Georgia, "Times New Roman", serif; font-size: 19px; letter-spacing: 0.02em; color: #E7C98A; display: flex; }
-  .intro-tagline span { opacity: 0; display: inline-block; animation: iLetterIn 0.5s ease-out forwards; animation-delay: calc(var(--i) * 0.045s + 2.0s); }
+  .intro-tagline span { opacity: 0; display: inline-block; animation: iLetterIn 0.5s ease-out forwards; }
   @keyframes iLetterIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   #introOverlay.quick .intro-tagline { display: none; }
 </style>
@@ -333,6 +334,7 @@ function renderDay() {
 
   html += '<div class="util-row">';
   if (state.selectedDate !== TODAY_KEY) html += '<button class="link-btn" data-action="today">Jump to today</button>';
+  html += '<input type="date" id="jump-date" class="jump-date-input" value="' + state.selectedDate + '" aria-label="Jump to a date" />';
   html += '<button class="clear-btn" data-action="clear-day">\u21ba Clear day</button>';
   html += "</div>";
 
@@ -657,6 +659,12 @@ document.addEventListener("change", function (e) {
     importDataFile(e.target.files[0]);
     return;
   }
+  if (e.target.id === "jump-date" && e.target.value) {
+    state.selectedDate = e.target.value;
+    resetDraftForDate(state.selectedDate);
+    render();
+    return;
+  }
   if (e.target.getAttribute && e.target.getAttribute("data-action") === "rename-cat") {
     var id = e.target.getAttribute("data-id");
     var newLabel = e.target.value.trim();
@@ -695,14 +703,14 @@ render();
     line.setAttribute("x1", x1); line.setAttribute("y1", y1);
     line.setAttribute("x2", x2); line.setAttribute("y2", y2);
     line.setAttribute("class", "i-tick" + (major ? " major" : ""));
-    line.style.setProperty("--i", i);
+    line.style.animationDelay = (i * 0.02 + 0.7) + "s";
     ticksEl.appendChild(line);
   }
   var tagEl = document.getElementById("introTagline");
   "Value Your Time".split("").forEach(function (ch, idx) {
     var span = document.createElement("span");
     span.textContent = ch === " " ? "\u00A0" : ch;
-    span.style.setProperty("--i", idx);
+    span.style.animationDelay = (idx * 0.045 + 2.0) + "s";
     tagEl.appendChild(span);
   });
 
